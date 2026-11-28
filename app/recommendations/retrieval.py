@@ -1,4 +1,5 @@
 from typing import List, Optional, Dict, Any
+from bson import ObjectId
 from app.models.participant import Participant
 from app.models.event import Event
 from app.classification.time_buckets import get_time_bucket
@@ -97,7 +98,8 @@ class MongoCandidateRetriever:
         event: Event,
         group_type: Optional[str] = None,
         top_k: int = 10,
-        weights: Optional[ScoringWeights] = None
+        weights: Optional[ScoringWeights] = None,
+        exclude_participant_ids: Optional[List[ObjectId]] = None,
     ) -> List[CandidateMatch]:
         """
         Queries approved participants from MongoDB, scores and returns Top-K.
@@ -108,6 +110,8 @@ class MongoCandidateRetriever:
         query: Dict[str, Any] = {"isApproved": True}
         if group_type:
             query["groupType"] = group_type
+        if exclude_participant_ids:
+            query["_id"] = {"$nin": exclude_participant_ids}
 
         cursor = self.db["participants"].find(query)
         participants = []

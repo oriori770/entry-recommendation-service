@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     DB_NAME: str = "tishrei-entry"
     APP_ENV: str = "development"
     TIMEZONE: str = "Asia/Jerusalem"
+    DEFAULT_GROUP_ID: str = "default"
 
     # Auth & Service-to-Service
     JWT_SECRET: str = "default_secret_for_dev"

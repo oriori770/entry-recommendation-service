@@ -1,7 +1,9 @@
 from typing import Optional, List
+from app.config import settings
 from app.models.event import Event
 from app.classification.classifier_port import EventClassifierPort
 from app.classification.taxonomy import CategoryDefinition, TenantConfig, EventClassificationResult
+from app.classification.time_buckets import get_time_bucket
 
 DEFAULT_CATEGORIES = [
     CategoryDefinition(
@@ -42,6 +44,7 @@ DEFAULT_CATEGORIES = [
     )
 ]
 
+
 class EventClassificationService:
     """
     Orchestrates dynamic event classification with Multi-Tenant configuration and caching.
@@ -53,24 +56,45 @@ class EventClassificationService:
 
     async def get_tenant_categories(self, group_id: Optional[str] = None) -> List[CategoryDefinition]:
         """
-        Retrieves dynamic categories defined for the tenant from MongoDB.
-        Falls back to default organization categories if not explicitly configured in DB.
+        Retrieves dynamic categories defined for the group from MongoDB tenant_configs.
+        When group_id is omitted, resolves settings.DEFAULT_GROUP_ID ('default') from DB first.
+        Falls back to DEFAULT_CATEGORIES if not configured in DB.
         """
-        if self.db is not None and group_id:
+        target_group_id = group_id or settings.DEFAULT_GROUP_ID
+        if self.db is not None and target_group_id:
             try:
-                doc = await self.db["tenant_configs"].find_one({"group_id": group_id})
+                doc = await self.db["tenant_configs"].find_one({"group_id": target_group_id})
                 if doc and "categories" in doc:
                     tenant_config = TenantConfig.model_validate(doc)
-                    return tenant_config.categories
+                    return [c for c in tenant_config.categories if c.is_active]
             except Exception:
                 pass
 
         return DEFAULT_CATEGORIES
 
-    async def get_or_classify_event(self, event: Event, group_id: Optional[str] = None) -> EventClassificationResult:
-        # 1. Return cached category if already present on event
-        if event.category:
-            categories = await self.get_tenant_categories(group_id)
+    async def get_or_classify_event(
+        self,
+        event: Event,
+        group_id: Optional[str] = None,
+        force: bool = False,
+    ) -> EventClassificationResult:
+        effective_group_id = group_id or event.group_id
+        computed_bucket = get_time_bucket(event.date)
+        needs_bucket_persist = force or not event.time_bucket
+        if needs_bucket_persist:
+            event.time_bucket = computed_bucket
+
+        # 1. Return cached category if already present and not forcing re-classification
+        if event.category and not force:
+            if needs_bucket_persist and self.db is not None and event.id:
+                try:
+                    await self.db["events"].update_one(
+                        {"_id": event.id},
+                        {"$set": {"time_bucket": event.time_bucket}}
+                    )
+                except Exception:
+                    pass
+            categories = await self.get_tenant_categories(effective_group_id)
             matched = next((c for c in categories if c.key == event.category), None)
             return EventClassificationResult(
                 category_key=event.category,
@@ -79,8 +103,8 @@ class EventClassificationService:
                 reasoning="Cached from event document"
             )
 
-        # 2. Fetch dynamic categories for this event's organization
-        available_categories = await self.get_tenant_categories(group_id)
+        # 2. Fetch dynamic categories for this group/organization
+        available_categories = await self.get_tenant_categories(effective_group_id)
 
         # 3. Classify dynamically
         result = await self.classifier.classify_event(
@@ -91,13 +115,14 @@ class EventClassificationService:
 
         # 4. Update the event object
         event.category = result.category_key
+        event.time_bucket = computed_bucket
 
-        # 5. Persist to DB if connected
+        # 5. Persist category and time_bucket to DB if connected
         if self.db is not None and event.id:
             try:
                 await self.db["events"].update_one(
                     {"_id": event.id},
-                    {"$set": {"category": result.category_key}}
+                    {"$set": {"category": result.category_key, "time_bucket": event.time_bucket}}
                 )
             except Exception:
                 pass

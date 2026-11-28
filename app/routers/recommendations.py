@@ -30,6 +30,7 @@ async def get_event_recommendations(
     event_id: str,
     top_k: int = Query(default=10, ge=1, le=50),
     group_type: Optional[str] = Query(default=None),
+    exclude_checked_in: bool = Query(default=True),
     rec_service: RecommendationService = Depends(get_recommendation_service),
     _user=Depends(verify_jwt_token)
 ):
@@ -40,7 +41,8 @@ async def get_event_recommendations(
         recommendations = await rec_service.recommend_for_event(
             event_id=event_id,
             group_type=group_type,
-            top_k=top_k
+            top_k=top_k,
+            exclude_checked_in=exclude_checked_in,
         )
         return recommendations
     except ValueError as e:

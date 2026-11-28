@@ -11,6 +11,7 @@ class Event(BaseModel):
     date: datetime
     description: Optional[str] = None
     isActive: bool = True
+    group_id: Optional[str] = None
     category: Optional[str] = None
     time_bucket: Optional[str] = None
     createdAt: Optional[datetime] = None

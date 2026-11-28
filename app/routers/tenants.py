@@ -9,12 +9,14 @@ from app.auth import verify_service_or_admin
 
 router = APIRouter(prefix="/api", tags=["Tenants & Profiles"])
 
+
 @router.get("/tenants/{group_id}/categories", response_model=List[CategoryDefinition])
 async def get_tenant_categories(group_id: str):
     db = get_database()
     class_service = EventClassificationService(classifier=get_event_classifier(), db=db)
     categories = await class_service.get_tenant_categories(group_id)
     return categories
+
 
 @router.post("/profiles/backfill")
 async def trigger_backfill(

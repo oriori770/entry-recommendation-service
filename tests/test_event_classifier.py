@@ -5,7 +5,6 @@ from app.models.event import Event
 from app.classification.taxonomy import CategoryDefinition
 from app.classification.mock_classifier import MockEventClassifier
 from app.classification.gemini_classifier import GeminiEventClassifier
-from app.classification.openai_classifier import OpenAIEventClassifier
 from app.classification.ollama_classifier import OllamaEventClassifier
 from app.classification.factory import get_event_classifier
 from app.classification.service import EventClassificationService, DEFAULT_CATEGORIES
@@ -31,11 +30,6 @@ def test_classifier_factory_selection():
     gemini_c = get_event_classifier("gemini", model_name="gemini-1.5-pro")
     assert isinstance(gemini_c, GeminiEventClassifier)
     assert gemini_c.model_name == "gemini-1.5-pro"
-
-    # Test openai provider
-    openai_c = get_event_classifier("openai", model_name="gpt-4o")
-    assert isinstance(openai_c, OpenAIEventClassifier)
-    assert openai_c.model_name == "gpt-4o"
 
     # Test fallback
     default_c = get_event_classifier("unknown_provider")

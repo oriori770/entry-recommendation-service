@@ -1,9 +1,8 @@
-import os
 from typing import Optional
+from app.config import settings
 from .classifier_port import EventClassifierPort
 from .mock_classifier import MockEventClassifier
 from .gemini_classifier import GeminiEventClassifier
-from .openai_classifier import OpenAIEventClassifier
 from .ollama_classifier import OllamaEventClassifier
 
 def get_event_classifier(
@@ -17,23 +16,17 @@ def get_event_classifier(
       - 'ollama' / 'local': Local offline model running via Ollama (e.g. Llama 3, Mistral, Qwen)
       - 'mock': Rule-based fast deterministic classifier (zero API cost, tests)
       - 'gemini': Google Gemini models (e.g. gemini-1.5-flash)
-      - 'openai': OpenAI models or any OpenAI-compatible API (Azure, Groq, vLLM, LMStudio)
     """
-    selected_provider = (provider or os.getenv("LLM_PROVIDER", "mock")).lower().strip()
+    selected_provider = (provider or settings.LLM_PROVIDER).lower().strip()
 
     if selected_provider in ("ollama", "local"):
-        model = model_name or os.getenv("LLM_MODEL", "llama3:latest")
-        url = base_url or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+        model = model_name or settings.LLM_MODEL or "llama3:latest"
+        url = base_url or settings.OLLAMA_BASE_URL
         return OllamaEventClassifier(base_url=url, model_name=model)
 
     elif selected_provider == "gemini":
-        model = model_name or os.getenv("LLM_MODEL", "gemini-1.5-flash")
+        model = model_name or settings.LLM_MODEL or "gemini-1.5-flash"
         return GeminiEventClassifier(model_name=model)
-
-    elif selected_provider == "openai":
-        model = model_name or os.getenv("LLM_MODEL", "gpt-4o-mini")
-        url = base_url or os.getenv("OPENAI_BASE_URL")
-        return OpenAIEventClassifier(model_name=model, base_url=url)
 
     elif selected_provider == "mock":
         return MockEventClassifier()

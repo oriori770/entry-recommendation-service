@@ -1,7 +1,7 @@
-import os
 import json
 from typing import Optional, List
 import urllib.request
+from app.config import settings
 from .classifier_port import EventClassifierPort
 from .taxonomy import CategoryDefinition, EventClassificationResult
 from .prompts import build_classification_system_prompt
@@ -18,8 +18,8 @@ class OllamaEventClassifier(EventClassifierPort):
         model_name: str = "llama3:latest",
         timeout_seconds: int = 30
     ):
-        self.base_url = (base_url or os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")).rstrip("/")
-        self.model_name = model_name or os.getenv("LLM_MODEL", "llama3:latest")
+        self.base_url = (base_url or settings.OLLAMA_BASE_URL).rstrip("/")
+        self.model_name = model_name or settings.LLM_MODEL or "llama3:latest"
         self.timeout_seconds = timeout_seconds
 
     async def classify_event(

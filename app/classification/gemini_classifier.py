@@ -1,6 +1,6 @@
-import os
 import json
 from typing import Optional, List
+from app.config import settings
 from .classifier_port import EventClassifierPort
 from .taxonomy import CategoryDefinition, EventClassificationResult
 from .prompts import build_classification_system_prompt
@@ -11,7 +11,7 @@ class GeminiEventClassifier(EventClassifierPort):
     """
 
     def __init__(self, api_key: Optional[str] = None, model_name: str = "gemini-1.5-flash"):
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY")
+        self.api_key = api_key or settings.GEMINI_API_KEY
         self.model_name = model_name
 
     async def classify_event(

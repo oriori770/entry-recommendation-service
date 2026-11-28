@@ -1,9 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, Any, Optional
 from app.models.participant import Participant
 from app.models.event import Event
 from app.models.entry import Entry
-from app.classification.time_buckets import get_time_bucket
+from app.classification.time_buckets import get_time_bucket, to_local_tz
 from app.classification.temporal_features import get_day_of_week, is_arrival_on_time
 
 class ProfileEngine:
@@ -35,7 +35,7 @@ class ProfileEngine:
         if last_active is None:
             new_current_streak = 1
         else:
-            delta_days = (entry.entryTime.date() - last_active.date()).days
+            delta_days = (to_local_tz(entry.entryTime).date() - to_local_tz(last_active).date()).days
             if 0 <= delta_days <= streak_window_days:
                 new_current_streak = current_streak + 1
             else:
@@ -57,7 +57,7 @@ class ProfileEngine:
                 "stats.last_active": entry.entryTime,
                 "stats.streak.current_streak": new_current_streak,
                 "stats.streak.longest_streak": new_longest_streak,
-                "updatedAt": datetime.utcnow()
+                "updatedAt": datetime.now(timezone.utc)
             }
         }
         return update_doc

@@ -22,3 +22,18 @@ from app.models.stats import TimeBucketEnum
 def test_get_time_bucket_boundaries(hour, minute, expected):
     dt = datetime(2026, 10, 15, hour, minute, 0)
     assert get_time_bucket(dt) == expected
+
+
+def test_get_time_bucket_converts_utc_to_israel_time():
+    from datetime import timezone
+    # 2026-10-15 is IDT (UTC+3): 16:30 UTC == 19:30 Asia/Jerusalem (evening)
+    summer_utc = datetime(2026, 10, 15, 16, 30, 0, tzinfo=timezone.utc)
+    assert get_time_bucket(summer_utc) == TimeBucketEnum.EVENING.value
+
+    # 2026-12-15 is IST (UTC+2): 16:30 UTC == 18:30 Asia/Jerusalem (evening)
+    winter_utc = datetime(2026, 12, 15, 16, 30, 0, tzinfo=timezone.utc)
+    assert get_time_bucket(winter_utc) == TimeBucketEnum.EVENING.value
+
+    # 2026-12-15 04:30 UTC == 06:30 Asia/Jerusalem (morning, not night)
+    morning_utc = datetime(2026, 12, 15, 4, 30, 0, tzinfo=timezone.utc)
+    assert get_time_bucket(morning_utc) == TimeBucketEnum.MORNING.value

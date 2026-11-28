@@ -32,7 +32,10 @@ class RecommendationService:
         group_type: Optional[str] = None,
         top_k: int = 10
     ) -> List[ParticipantRecommendation]:
-        # 1. Fetch event from DB
+        # 1. Validate & fetch event from DB
+        if not ObjectId.is_valid(event_id):
+            raise ValueError(f"Invalid event ID '{event_id}'")
+
         event = None
         if self.db is not None:
             doc = await self.db["events"].find_one({"_id": ObjectId(event_id)})

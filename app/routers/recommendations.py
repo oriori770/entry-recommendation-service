@@ -1,3 +1,4 @@
+from bson import ObjectId
 from fastapi import APIRouter, Depends, Query, HTTPException, status
 from typing import Optional, List
 from app.auth import verify_jwt_token
@@ -32,6 +33,9 @@ async def get_event_recommendations(
     rec_service: RecommendationService = Depends(get_recommendation_service),
     _user=Depends(verify_jwt_token)
 ):
+    if not ObjectId.is_valid(event_id):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid event ID '{event_id}'")
+
     try:
         recommendations = await rec_service.recommend_for_event(
             event_id=event_id,

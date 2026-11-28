@@ -5,7 +5,7 @@ from app.classification.taxonomy import CategoryDefinition
 from app.classification.service import EventClassificationService
 from app.classification.factory import get_event_classifier
 from app.profiles.backfill import BackfillService
-from app.auth import verify_jwt_token
+from app.auth import verify_service_or_admin
 
 router = APIRouter(prefix="/api", tags=["Tenants & Profiles"])
 
@@ -19,7 +19,7 @@ async def get_tenant_categories(group_id: str):
 @router.post("/profiles/backfill")
 async def trigger_backfill(
     group_id: Optional[str] = Query(default=None),
-    _user=Depends(verify_jwt_token)
+    _user=Depends(verify_service_or_admin)
 ):
     db = get_database()
     class_service = EventClassificationService(classifier=get_event_classifier(), db=db)

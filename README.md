@@ -13,7 +13,7 @@
 1. **סיווג אירועים חכם (LLM Event Categorization):** סיווג אוטומטי של אירוע לקטגוריה (טקסונומיה מותאמת לפי ארגון/ברירת מחדל) ומיפוי ל-Time Bucket (שעות בוקר, צהריים, ערב וכו').
 2. **מוני התנהגות במסמך המשתתף (Behavioral Counters):** מעקב ועדכון ישיר של נוכחות לפי קטגוריות וטווחי זמנים (`stats.categories` ו-`stats.time_buckets`) ב-MongoDB ללא צורך במאגר וקטורי כבד.
 3. **שליפת מועמדים ישירה (Mongo Candidate Retrieval):** שליפה יעילה של משתתפים בעלי התאמה גבוהה על פי היסטוריית הנוכחות והמונים שלהם.
-4. **דירוג ונימוק מבוסס AI (Grounded AI Scorer):** שימוש ב-LLM (למשל Gemini / OpenAI / Ollama) לדירוג Top-K המועמדים ומתן נימוק מבוסס נתונים בעברית (מדוע המשתתף מתאים לאירוע).
+4. **דירוג ונימוק מבוסס AI (Grounded AI Scorer):** שימוש ב-LLM (למשל Gemini / Ollama) לדירוג Top-K המועמדים ומתן נימוק מבוסס נתונים בעברית (מדוע המשתתף מתאים לאירוע).
 
 ---
 
@@ -69,7 +69,7 @@ pip install -r requirements.txt
 ```env
 MONGODB_URI=mongodb://localhost:27017
 DB_NAME=tishrei_entry_db
-LLM_PROVIDER=gemini        # אפשרויות: gemini / openai / ollama / mock
+LLM_PROVIDER=gemini        # אפשרויות: gemini / ollama / mock
 GEMINI_API_KEY=your_key_here
 JWT_SECRET=your_jwt_secret # תואם ל-backend
 ```

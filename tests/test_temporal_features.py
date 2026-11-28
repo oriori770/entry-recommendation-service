@@ -32,3 +32,15 @@ def test_is_arrival_on_time():
     # Arrived 20 minutes after start -> late
     late = datetime(2026, 10, 5, 18, 20, 0)
     assert is_arrival_on_time(late, event_start) is False
+
+
+def test_temporal_features_timezone_safety():
+    from datetime import timezone
+    # 2026-11-28 22:30 UTC is Sunday 00:30 in Asia/Jerusalem (IST UTC+2)
+    late_saturday_utc = datetime(2026, 11, 28, 22, 30, 0, tzinfo=timezone.utc)
+    assert get_day_of_week(late_saturday_utc) == "sunday"
+
+    # Mixed aware and naive datetimes should not raise TypeError
+    aware_entry = datetime(2026, 10, 5, 18, 10, 0, tzinfo=timezone.utc)
+    naive_start = datetime(2026, 10, 5, 18, 0, 0)
+    assert is_arrival_on_time(aware_entry, naive_start) is True

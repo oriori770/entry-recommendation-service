@@ -1,7 +1,9 @@
 import pytest
 from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 from app.models.event import Event
 from app.recommendations.scoring_config import CandidateMatch
+from app.recommendations.ai_prompts import build_scorer_user_prompt
 from app.recommendations.ai_scorer_mock import MockAIScorer
 from app.recommendations.ai_scorer_llm import LLMAIScorer
 
@@ -73,3 +75,48 @@ async def test_scorer_handles_empty_candidates(sample_event):
     scorer = MockAIScorer()
     recs = await scorer.generate_recommendations(sample_event, [])
     assert recs == []
+
+
+def test_scorer_prompt_omits_participant_names(sample_event, sample_candidates):
+    prompt = build_scorer_user_prompt(sample_event, sample_candidates)
+    assert "part_1" in prompt
+    assert "יוסי כהן" not in prompt
+    assert "אברהם לוי" not in prompt
+
+
+@pytest.mark.asyncio
+async def test_llm_scorer_gemini_uses_interactions_api(monkeypatch, sample_event, sample_candidates):
+    from app.config import settings
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-gemini-key")
+
+    mock_interaction = MagicMock()
+    mock_interaction.output_text = (
+        '{"recommendations": ['
+        '{"participant_id": "part_1", "score": 96, "reasoning": "השתתפה ב-10 אירועים בקטגוריה זו"}, '
+        '{"participant_id": "part_2", "score": 55, "reasoning": "השתתפה פעם אחת בקטגוריה זו"}'
+        ']}'
+    )
+
+    mock_aclient = MagicMock()
+    mock_aclient.interactions.create = AsyncMock(return_value=mock_interaction)
+    mock_aio_cm = MagicMock()
+    mock_aio_cm.__aenter__ = AsyncMock(return_value=mock_aclient)
+    mock_aio_cm.__aexit__ = AsyncMock(return_value=None)
+
+    mock_client = MagicMock()
+    mock_client.aio = mock_aio_cm
+
+    with patch("app.recommendations.ai_scorer_llm.genai.Client", return_value=mock_client):
+        scorer = LLMAIScorer(provider="gemini", model_name="gemini-4-hydrogen")
+        recs = await scorer.generate_recommendations(sample_event, sample_candidates)
+
+    assert len(recs) == 2
+    assert recs[0].participant_id == "part_1"
+    assert recs[0].participant_name == "יוסי כהן"
+    assert recs[0].score == 96
+    assert recs[0].breakdown["scoring_source"] == "gemini"
+    assert "10" in recs[0].reasoning
+    call_kwargs = mock_aclient.interactions.create.call_args.kwargs
+    assert call_kwargs["model"] == "gemini-4-hydrogen"
+    assert call_kwargs["store"] is False
+    assert call_kwargs["response_format"]["mime_type"] == "application/json"

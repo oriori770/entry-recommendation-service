@@ -1,6 +1,6 @@
 import pytest
 from datetime import datetime
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from app.models.event import Event
 from app.classification.taxonomy import CategoryDefinition
 from app.classification.mock_classifier import MockEventClassifier
@@ -27,13 +27,45 @@ def test_classifier_factory_selection():
     assert isinstance(mock_c, MockEventClassifier)
 
     # Test gemini provider
-    gemini_c = get_event_classifier("gemini", model_name="gemini-1.5-pro")
+    gemini_c = get_event_classifier("gemini", model_name="gemini-4-hydrogen")
     assert isinstance(gemini_c, GeminiEventClassifier)
-    assert gemini_c.model_name == "gemini-1.5-pro"
+    assert gemini_c.model_name == "gemini-4-hydrogen"
 
     # Test fallback
     default_c = get_event_classifier("unknown_provider")
     assert isinstance(default_c, MockEventClassifier)
+
+
+@pytest.mark.asyncio
+async def test_gemini_classifier_uses_interactions_api():
+    mock_interaction = MagicMock()
+    mock_interaction.output_text = '{"category_key": "farbrengen", "confidence": 0.94, "reasoning": "התוועדות חסידית"}'
+
+    mock_aclient = MagicMock()
+    mock_aclient.interactions.create = AsyncMock(return_value=mock_interaction)
+    mock_aio_cm = MagicMock()
+    mock_aio_cm.__aenter__ = AsyncMock(return_value=mock_aclient)
+    mock_aio_cm.__aexit__ = AsyncMock(return_value=None)
+
+    mock_client = MagicMock()
+    mock_client.aio = mock_aio_cm
+
+    with patch("app.classification.gemini_classifier.genai.Client", return_value=mock_client):
+        classifier = GeminiEventClassifier(api_key="test-key", model_name="gemini-4-hydrogen")
+        res = await classifier.classify_event(
+            name="התוועדות יט כסלו",
+            description="התוועדות מרכזית",
+            available_categories=DEFAULT_CATEGORIES,
+        )
+
+    assert res.category_key == "farbrengen"
+    assert res.display_name == "התוועדות חסידית"
+    assert res.confidence == 0.94
+    call_kwargs = mock_aclient.interactions.create.call_args.kwargs
+    assert call_kwargs["model"] == "gemini-4-hydrogen"
+    assert call_kwargs["store"] is False
+    assert call_kwargs["response_format"]["mime_type"] == "application/json"
+    assert "farbrengen" in call_kwargs["response_format"]["schema"]["properties"]["category_key"]["enum"]
 
 @pytest.mark.asyncio
 async def test_classify_sports_event_dynamic(classifier):

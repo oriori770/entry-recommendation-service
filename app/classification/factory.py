@@ -15,7 +15,7 @@ def get_event_classifier(
     Supported Providers:
       - 'ollama' / 'local': Local offline model running via Ollama (e.g. Llama 3, Mistral, Qwen)
       - 'mock': Rule-based fast deterministic classifier (zero API cost, tests)
-      - 'gemini': Google Gemini models (e.g. gemini-1.5-flash)
+      - 'gemini': Google Gemini models (e.g. gemini-4-hydrogen)
     """
     selected_provider = (provider or settings.LLM_PROVIDER).lower().strip()
 
@@ -25,7 +25,7 @@ def get_event_classifier(
         return OllamaEventClassifier(base_url=url, model_name=model)
 
     elif selected_provider == "gemini":
-        model = model_name or settings.LLM_MODEL or "gemini-1.5-flash"
+        model = model_name or settings.LLM_MODEL or "gemini-4-hydrogen"
         return GeminiEventClassifier(model_name=model)
 
     elif selected_provider == "mock":

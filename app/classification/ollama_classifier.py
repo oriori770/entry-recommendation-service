@@ -1,7 +1,6 @@
-import json
 from typing import Optional, List
-import urllib.request
 from app.config import settings
+from app.local_llm_client import call_ollama_generate
 from .classifier_port import EventClassifierPort
 from .taxonomy import CategoryDefinition, EventClassificationResult
 from .prompts import build_classification_system_prompt
@@ -32,35 +31,25 @@ class OllamaEventClassifier(EventClassifierPort):
         system_prompt = build_classification_system_prompt(categories)
         user_prompt = f"Event Name: {name}\nEvent Description: {description or 'None'}"
 
-        endpoint = f"{self.base_url}/api/generate"
-        payload = {
-            "model": self.model_name,
-            "system": system_prompt,
-            "prompt": user_prompt,
-            "format": "json",
-            "stream": False
-        }
-
         try:
-            req = urllib.request.Request(
-                endpoint,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"}
+            data = await call_ollama_generate(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                num_predict=256,
+                timeout_seconds=self.timeout_seconds,
             )
-            with urllib.request.urlopen(req, timeout=self.timeout_seconds) as response:
-                result_json = json.loads(response.read().decode("utf-8"))
-                response_text = result_json.get("response", "{}")
-                data = json.loads(response_text)
 
-                matched_key = data.get("category_key", "other")
-                matched_cat = next((c for c in categories if c.key == matched_key), None)
+            matched_key = data.get("category_key", "other")
+            matched_cat = next((c for c in categories if c.key == matched_key), None)
 
-                return EventClassificationResult(
-                    category_key=matched_key,
-                    display_name=matched_cat.display_name if matched_cat else None,
-                    confidence=float(data.get("confidence", 0.9)),
-                    reasoning=data.get("reasoning", "Classified by local model")
-                )
+            return EventClassificationResult(
+                category_key=matched_key,
+                display_name=matched_cat.display_name if matched_cat else None,
+                confidence=float(data.get("confidence", 0.9)),
+                reasoning=data.get("reasoning", "Classified by local model")
+            )
         except Exception as e:
             return EventClassificationResult(
                 category_key="other",

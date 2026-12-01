@@ -120,3 +120,24 @@ async def test_llm_scorer_gemini_uses_interactions_api(monkeypatch, sample_event
     assert call_kwargs["model"] == "gemini-4-hydrogen"
     assert call_kwargs["store"] is False
     assert call_kwargs["response_format"]["mime_type"] == "application/json"
+
+
+@pytest.mark.asyncio
+async def test_llm_scorer_local_requests_expanded_num_predict(sample_event, sample_candidates):
+    mock_payload = {
+        "recommendations": [
+            {"participant_id": "part_1", "score": 92, "reasoning": "השתתפה ב-10 אירועים"},
+            {"participant_id": "part_2", "score": 60, "reasoning": "השתתפה פעם אחת"},
+        ]
+    }
+    with patch(
+        "app.recommendations.ai_scorer_llm.call_ollama_generate",
+        new=AsyncMock(return_value=mock_payload),
+    ) as mock_call:
+        scorer = LLMAIScorer(provider="local", model_name="Qwen/Qwen2.5-1.5B-Instruct")
+        recs = await scorer.generate_recommendations(sample_event, sample_candidates)
+
+    assert len(recs) == 2
+    assert recs[0].breakdown["scoring_source"] == "ollama"
+    assert mock_call.call_args.kwargs["num_predict"] >= 512
+    assert mock_call.call_args.kwargs["model_name"] == "Qwen/Qwen2.5-1.5B-Instruct"

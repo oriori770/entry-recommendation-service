@@ -1,11 +1,10 @@
 import asyncio
-import json
 import logging
-import urllib.request
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from google import genai
 from app.config import settings
+from app.local_llm_client import call_ollama_generate
 from app.models.event import Event
 from .scoring_config import CandidateMatch
 from .ai_scorer_port import AIScorerPort, ParticipantRecommendation
@@ -59,29 +58,20 @@ class LLMAIScorer(AIScorerPort):
         try:
             # 1. Ollama / Local Model
             if self.provider in ("ollama", "local"):
-                base_url = settings.OLLAMA_BASE_URL.rstrip("/")
-                endpoint = f"{base_url}/api/generate"
                 model_name = self.model_name or "llama3:latest"
-                payload = {
-                    "model": model_name,
-                    "system": system_prompt,
-                    "prompt": user_prompt,
-                    "format": "json",
-                    "stream": False
-                }
-                req = urllib.request.Request(
-                    endpoint,
-                    data=json.dumps(payload).encode("utf-8"),
-                    headers={"Content-Type": "application/json"}
+                num_predict = min(max(512, len(candidates) * 150), 4096)
+                data = await call_ollama_generate(
+                    base_url=settings.OLLAMA_BASE_URL,
+                    model_name=model_name,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    num_predict=num_predict,
+                    timeout_seconds=30,
                 )
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    raw_res = json.loads(resp.read().decode("utf-8"))
-                    text = raw_res.get("response", "{}")
-                    data = json.loads(text)
-                    fallback_map = await self._build_fallback_map_if_needed(data, event, candidates)
-                    recs = self._map_llm_response(data, candidates, fallback_map=fallback_map)
-                    logger.info("Scored %d candidates with Ollama (%s)", len(recs), model_name)
-                    return self._with_source(recs, "ollama")
+                fallback_map = await self._build_fallback_map_if_needed(data, event, candidates)
+                recs = self._map_llm_response(data, candidates, fallback_map=fallback_map)
+                logger.info("Scored %d candidates with Ollama (%s)", len(recs), model_name)
+                return self._with_source(recs, "ollama")
 
             # 2. Gemini (Interactions API via google-genai)
             elif self.provider == "gemini":

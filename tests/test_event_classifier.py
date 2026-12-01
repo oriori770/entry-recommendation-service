@@ -137,3 +137,30 @@ async def test_classification_service_invokes_and_caches_on_event(classifier):
     assert result.category_key == "farbrengen"
     assert result.display_name == "התוועדות חסידית"
     assert event.category == "farbrengen"
+
+
+def test_parse_llm_json_strips_markdown_fences():
+    from app.local_llm_client import parse_llm_json
+
+    raw = 'Here is the result:\n```json\n{"category_key": "niggunim", "confidence": 0.91}\n```'
+    parsed = parse_llm_json(raw)
+    assert parsed["category_key"] == "niggunim"
+    assert parsed["confidence"] == 0.91
+
+
+@pytest.mark.asyncio
+async def test_ollama_classifier_uses_local_llm_client():
+    with patch(
+        "app.classification.ollama_classifier.call_ollama_generate",
+        new=AsyncMock(return_value={"category_key": "farbrengen", "confidence": 0.9, "reasoning": "התוועדות"}),
+    ) as mock_call:
+        classifier = OllamaEventClassifier(base_url="http://localhost:11434", model_name="Qwen/Qwen2.5-1.5B-Instruct")
+        res = await classifier.classify_event(
+            name="התוועדות יט כסלו",
+            description="התוועדות חסידית",
+            available_categories=DEFAULT_CATEGORIES,
+        )
+
+    assert res.category_key == "farbrengen"
+    assert res.display_name == "התוועדות חסידית"
+    assert mock_call.call_args.kwargs["num_predict"] == 256

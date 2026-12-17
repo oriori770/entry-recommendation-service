@@ -59,14 +59,16 @@ class LLMAIScorer(AIScorerPort):
             # 1. Ollama / Local Model
             if self.provider in ("ollama", "local"):
                 model_name = self.model_name or "llama3:latest"
-                num_predict = min(max(512, len(candidates) * 150), 4096)
+                # ~100 tokens per candidate is enough for id + score + one short Hebrew sentence.
+                # Every extra token costs ~60ms on the local RTX 2070 server.
+                num_predict = min(max(512, len(candidates) * 100), 2048)
                 data = await call_ollama_generate(
                     base_url=settings.OLLAMA_BASE_URL,
                     model_name=model_name,
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     num_predict=num_predict,
-                    timeout_seconds=30,
+                    timeout_seconds=settings.LOCAL_LLM_SCORER_TIMEOUT_SECONDS,
                 )
                 fallback_map = await self._build_fallback_map_if_needed(data, event, candidates)
                 recs = self._map_llm_response(data, candidates, fallback_map=fallback_map)

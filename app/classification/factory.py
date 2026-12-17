@@ -22,7 +22,11 @@ def get_event_classifier(
     if selected_provider in ("ollama", "local"):
         model = model_name or settings.LLM_MODEL or "llama3:latest"
         url = base_url or settings.OLLAMA_BASE_URL
-        return OllamaEventClassifier(base_url=url, model_name=model)
+        return OllamaEventClassifier(
+            base_url=url,
+            model_name=model,
+            timeout_seconds=settings.LOCAL_LLM_CLASSIFIER_TIMEOUT_SECONDS,
+        )
 
     elif selected_provider == "gemini":
         model = model_name or settings.LLM_MODEL or "gemini-4-hydrogen"

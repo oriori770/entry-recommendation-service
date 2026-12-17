@@ -26,5 +26,11 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     GEMINI_API_KEY: Optional[str] = None
 
+    # Local LLM (Ollama-compatible) timeouts.
+    # Worst case per recommendation request = classifier + scorer, so keep
+    # RECOMMENDATION_TIMEOUT_MS in tishrei-entry-backend/.env strictly above the sum.
+    LOCAL_LLM_CLASSIFIER_TIMEOUT_SECONDS: int = 25
+    LOCAL_LLM_SCORER_TIMEOUT_SECONDS: int = 75
+
 
 settings = Settings()

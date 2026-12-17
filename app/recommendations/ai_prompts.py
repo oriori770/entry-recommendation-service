@@ -5,7 +5,7 @@ from .scoring_config import CandidateMatch
 
 def build_scorer_system_prompt() -> str:
     return """You are an expert community engagement and attendance analytics assistant.
-Your task is to rank recommended candidates for an event and provide a concise, factual explanation in Hebrew (1-2 sentences) for EVERY candidate in the input list.
+Your task is to rank recommended candidates for an event and provide a concise, factual explanation in Hebrew (one short sentence, at most ~15 words) for EVERY candidate in the input list.
 
 STRICT GROUNDING & COMPLETENESS RULES (No Hallucinations, No Omissions):
 1. You MUST include an entry in "recommendations" for EVERY SINGLE participant_id provided in the Candidates list. Do NOT omit, skip, or truncate any candidate.
@@ -43,4 +43,7 @@ def build_scorer_user_prompt(event: Event, candidates: List[CandidateMatch]) -> 
         "time_bucket": event.time_bucket
     }
 
-    return f"Target Event:\n{json.dumps(event_data, ensure_ascii=False, indent=2)}\n\nCandidates:\n{json.dumps(candidates_data, ensure_ascii=False, indent=2)}"
+    # Compact JSON (no indentation) keeps the prompt short: local models pay for every
+    # prompt token, and indentation alone roughly doubled the candidate block size.
+    compact = {"ensure_ascii": False, "separators": (",", ":")}
+    return f"Target Event:\n{json.dumps(event_data, **compact)}\n\nCandidates:\n{json.dumps(candidates_data, **compact)}"

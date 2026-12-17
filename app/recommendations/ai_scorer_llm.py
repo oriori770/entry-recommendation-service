@@ -90,14 +90,14 @@ class LLMAIScorer(AIScorerPort):
                             system_instruction=system_prompt,
                             input=user_prompt,
                             store=False,
-                            timeout=12.0,
+                            timeout=45.0,
                             response_format={
                                 "type": "text",
                                 "mime_type": "application/json",
                                 "schema": _GeminiRecommendationsOutput.model_json_schema(),
                             },
                         ),
-                        timeout=15.0,
+                        timeout=50.0,
                     )
                 parsed = _GeminiRecommendationsOutput.model_validate_json(
                     interaction.output_text or '{"recommendations": []}'
